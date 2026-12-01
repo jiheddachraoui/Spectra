@@ -20,7 +20,7 @@ SPECTRA/
 │   └── {2024-10, 2024-11, 2025-07}/calib.yaml, source/
 └── sequences/<id>/
     ├── calib.yaml, pairs.csv
-    ├── rgb/{left,right}/<timestamp_ns>.png
+    ├── rgb/{left,right}/<timestamp_ns>.png, rgb/timestamps.csv
     ├── semantic/{left,right}/
     ├── events/left.h5, right.h5, trigger.txt
     ├── lidar_ins/scans.pcd, traj.txt
@@ -141,11 +141,11 @@ stereo_rectification:             # the rectified frame of the depth maps and th
 
 ## Raw ROS bags
 
-Each sequence comes with its original ROS 1 recording, `raw/<id>.bag`. The released RGB, event and trigger files
-can be rebuilt from it with the toolkit:
+Each sequence comes with its original ROS 1 recording, `raw/<id>.bag`. The camera images are not in it: the blurred
+images are in `rgb/`, and `rgb/timestamps.csv` gives the time stamp of each one (`cam`, `file`, `header_stamp_ns`).
+The released event and trigger files can be rebuilt from the recording with the toolkit:
 
 ```bash
-python toolkit/scripts/raw_bag.py images  raw/<id>.bag --side left --out rgb/left/
 python toolkit/scripts/raw_bag.py events  raw/<id>.bag --side left --out events/left.h5
 python toolkit/scripts/raw_bag.py trigger raw/<id>.bag --out events/trigger.txt
 ```
@@ -157,7 +157,6 @@ settings used for SPECTRA are in [`toolkit/faster_lio/`](../toolkit/faster_lio).
 
 | Topic | Type | Content |
 |---|---|---|
-| `/stereo/left/image_color`, `/stereo/right/image_color` | `sensor_msgs/Image` | RGB images (`bgr8`) |
 | `/prophesee/camera1_master/cd_events_buffer` | `prophesee_event_msgs/EventArray` | left event stream |
 | `/prophesee/camera2_slave/cd_events_buffer` | `prophesee_event_msgs/EventArray` | right event stream |
 | `/prophesee/camera1_master/trigger_event` | `prophesee_event_msgs/Trigger` | trigger edges of the left event camera |

@@ -2,7 +2,6 @@
 """Extract data from a raw SPECTRA recording (sequences/<id>/raw/<id>.bag, ROS 1).
 
     python scripts/raw_bag.py info    BAG
-    python scripts/raw_bag.py images  BAG --side left  --out rgb_left/        # <bag time ns>.png, as in rgb/left
     python scripts/raw_bag.py events  BAG --side left  --out left.h5          # same layout as events/left.h5
     python scripts/raw_bag.py trigger BAG              --out trigger.txt      # as events/trigger.txt
     python scripts/raw_bag.py lidar   BAG              --out lidar/           # <bag time ns>.bin, float32 x y z intensity
@@ -20,8 +19,6 @@ import sys
 import numpy as np
 
 TOPICS = {
-    "image_left": "/stereo/left/image_color",
-    "image_right": "/stereo/right/image_color",
     "events_left": "/prophesee/camera1_master/cd_events_buffer",
     "events_right": "/prophesee/camera2_slave/cd_events_buffer",
     "trigger": "/prophesee/camera1_master/trigger_event",
@@ -44,30 +41,6 @@ def cmd_info(args):
         print(f"{args.bag}: {bag.get_end_time() - bag.get_start_time():.1f} s")
         for topic, t in sorted(info.topics.items()):
             print(f"  {topic:<46} {t.msg_type:<38} {t.message_count:>8} msgs")
-
-
-def image_from_msg(msg):
-    h, w = msg.height, msg.width
-    data = np.frombuffer(msg.data, np.uint8)
-    if msg.encoding in ("bgr8", "rgb8"):
-        img = data.reshape(h, msg.step)[:, : w * 3].reshape(h, w, 3)
-        return img[..., ::-1] if msg.encoding == "rgb8" else img
-    if msg.encoding == "mono8":
-        return data.reshape(h, msg.step)[:, :w]
-    raise ValueError(f"image encoding {msg.encoding} not handled")
-
-
-def cmd_images(args):
-    import cv2
-
-    os.makedirs(args.out, exist_ok=True)
-    n = 0
-    with open_bag(args.bag) as bag:
-        for _, msg, t in bag.read_messages(topics=[TOPICS[f"image_{args.side}"]]):
-            # the released file names are the bag record times, in ns
-            cv2.imwrite(os.path.join(args.out, f"{t.to_nsec()}.png"), image_from_msg(msg))
-            n += 1
-    print(f"{n} images written to {args.out}")
 
 
 def cmd_events(args):
@@ -173,7 +146,6 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn, side, out in (
         ("info", cmd_info, False, False),
-        ("images", cmd_images, True, True),
         ("events", cmd_events, True, True),
         ("trigger", cmd_trigger, False, True),
         ("lidar", cmd_lidar, False, True),

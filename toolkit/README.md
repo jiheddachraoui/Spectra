@@ -78,14 +78,14 @@ isn't in the ready-made files, you can pull it out yourself. This needs ROS 1 (`
 
 ```bash
 python scripts/raw_bag.py info    raw/<id>.bag                            # what's inside the recording
-python scripts/raw_bag.py images  raw/<id>.bag --side left --out images/  # camera images
 python scripts/raw_bag.py events  raw/<id>.bag --side left --out left.h5  # event stream
 python scripts/raw_bag.py trigger raw/<id>.bag --out trigger.txt          # camera trigger times
 python scripts/raw_bag.py lidar   raw/<id>.bag --out lidar/               # LiDAR scans
 python scripts/raw_bag.py gnss    raw/<id>.bag --out gnss.csv             # GPS track
 ```
 
-The images, events and trigger come out **exactly the same** as the files in the dataset.
+The events and trigger come out **exactly the same** as the files in the dataset. The camera images are not in the
+recordings; the blurred images are in `rgb/`.
 
 ## 4. Use it in Python
 
@@ -205,7 +205,6 @@ The full description of every file is in [docs/DATA_FORMAT.md](../docs/DATA_FORM
 
 | Topic | Content |
 |---|---|
-| `/stereo/{left,right}/image_color` | RGB images, `bgr8`, 1280×720 |
 | `/prophesee/camera1_master/cd_events_buffer` | left event camera |
 | `/prophesee/camera2_slave/cd_events_buffer` | right event camera |
 | `/prophesee/camera1_master/trigger_event` | trigger edges of the left event camera |

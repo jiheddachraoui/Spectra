@@ -205,6 +205,60 @@ np.add.at(frame, (y, x), np.where(p == 1, 1, -1))       # signed event count per
 To bring a LiDAR point into the left event camera: `p_event = inv(T_rgb_left_event_left) · T_rgb_left_lidar · p_lidar`,
 then the `event_left` camera model of `calib.yaml`. More in **[docs/DATA_FORMAT.md](docs/DATA_FORMAT.md)**.
 
+## Using the raw bag
+
+`raw/<id>.bag` holds the iXblue INS and IMU, the LiDAR and its IMU, the two event streams and the trigger. The camera images are provided separately, blurred, in `rgb/` (their time stamps in the bag are in `rgb/timestamps.csv`). It is a ROS 1 bag, bz2-compressed: `rosbags` (Python, no ROS needed) and ROS Noetic read it as it is.
+
+| Topic | Type | Rate | What |
+|---|---|---|---|
+| `/ixblue_ins_driver/ix/ins` | `ixblue_ins_msgs/Ins` | 200 Hz | iXblue INS solution: `latitude`, `longitude`, `altitude`, `heading`, `roll`, `pitch` (degrees, metres) and the speed. |
+| `/ixblue_ins_driver/standard/imu` | `sensor_msgs/Imu` | 200 Hz | iXblue IMU: `angular_velocity` (rad/s), `linear_acceleration` (m/s²) and the orientation. |
+| `/ixblue_ins_driver/standard/navsatfix` | `sensor_msgs/NavSatFix` | 200 Hz | iXblue position as a GNSS fix. |
+| `/ouster/points` | `sensor_msgs/PointCloud2` | 20 Hz | One LiDAR scan, 1024 × 32 points. Fields `x y z` (m), `intensity`, `t` (time of the point inside the scan, ns), `reflectivity`, `ring` (beam), `ambient`, `range` (mm). |
+| `/ouster/imu` | `sensor_msgs/Imu` | 100 Hz | The LiDAR's own IMU: angular velocity and acceleration. |
+| `/prophesee/camera1_master/…`, `/prophesee/camera2_slave/…` | `prophesee_event_msgs/EventArray`, `Trigger` | – | Raw event buffers of the left and right event cameras, and the trigger edges. The same events are in `events/left.h5` and `right.h5`, in a layout that is easier to use. |
+
+- **Time.** Each message has a `header.stamp`, the time of the measurement. Use it to match the sensors, and take the nearest sample (the INS and the IMUs run at 100 to 200 Hz).
+- **LiDAR.** Points with `range = 0` have no return and can be dropped. The point time `t` lets you correct the motion of the car during a scan.
+- **With the released files.** `lidar_ins/traj.txt` has one pose of the iXblue IMU per scan (Faster-LIO), and `calib.yaml` has the LiDAR to iXblue IMU transform (`T_lidar_imu`) and its time lag (`time_lag_imu_to_lidar_s`). Match each pose to the nearest scan by time.
+- **Reading.** Read all the topics you need in one pass, as below, and save what you keep (for example with `numpy.savez`).
+
+```python
+# pip install numpy "rosbags==0.9.19"       (no ROS needed; the bz2 bag is read as it is)
+import numpy as np
+from rosbags.rosbag1 import Reader
+from rosbags.serde import deserialize_cdr, ros1_to_cdr
+from rosbags.typesys import get_types_from_msg, register_types
+from rosbags.typesys.types import FIELDDEFS
+
+def read(bag, topics, seconds=10):                 # one pass over the bag, for all the topics you need
+    out = {t: [] for t in topics}
+    with Reader(bag) as r:
+        for c in r.connections:                    # the message definitions are stored in the bag
+            if c.msgtype not in FIELDDEFS:
+                register_types(get_types_from_msg(c.msgdef, c.msgtype))
+        for c, t, raw in r.messages(connections=[c for c in r.connections if c.topic in topics]):
+            if t > r.start_time + seconds * 1e9:
+                break
+            m = deserialize_cdr(ros1_to_cdr(raw, c.msgtype), c.msgtype)
+            out[c.topic].append((m.header.stamp.sec + m.header.stamp.nanosec * 1e-9, m))   # header stamp, in seconds
+    return out
+
+d = read("SPECTRA/sequences/<id>/raw/<id>.bag", ["/ixblue_ins_driver/ix/ins", "/ouster/points"])
+t, ins = d["/ixblue_ins_driver/ix/ins"][0]
+print(ins.latitude, ins.longitude, ins.heading, ins.roll, ins.pitch)           # degrees
+
+t, m = d["/ouster/points"][10]                     # one LiDAR scan
+dt = np.dtype({"names": [f.name for f in m.fields], "offsets": [f.offset for f in m.fields], "itemsize": m.point_step,
+               "formats": [{7: "<f4", 6: "<u4", 4: "<u2"}[f.datatype] for f in m.fields]})
+p = np.frombuffer(m.data.tobytes(), dt)            # x y z intensity t reflectivity ring ambient range
+xyz = np.c_[p["x"], p["y"], p["z"]][p["range"] > 0]    # metres, sensor frame; range = 0 means no return
+print(len(p), "points,", len(xyz), "with a return, stamp", round(t, 3))
+```
+
+A longer version that prints the INS, both IMUs and one scan, and matches them in time, is
+[`toolkit/scripts/read_bag_example.py`](toolkit/scripts/read_bag_example.py).
+
 ## Download
 
 The data will be available from the project page (link at publication). You can download **one archive per
