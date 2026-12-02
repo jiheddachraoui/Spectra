@@ -5,7 +5,7 @@
     python scripts/label_right.py --root /path/to/SPECTRA --seq all --out right_labels
     python scripts/label_right.py --root ... --seq ... --left-labels my_predictions/ --out ...
 
-Left labels: by default the released ones (sequences/<id>/semantic/left); with --left-labels any folder
+Left labels: by default the released ones (sequences/<id>/semantic/left; not in v1.0); with --left-labels any folder
 of label PNGs named <stamp>.png or seg_map_<stamp>.png (colours as in spectra/semantic.py, or class ids).
 
 Writes to <out>/<id>/:

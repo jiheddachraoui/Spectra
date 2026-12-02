@@ -15,16 +15,15 @@ Every download unpacks into the same tree:
 
 ```
 SPECTRA/
-├── README.md, LICENSE, sequences.csv, SHA256SUMS
+├── sequences.csv
 ├── calibration/
 │   └── {2024-10, 2024-11, 2025-07}/calib.yaml, source/
 └── sequences/<id>/
     ├── calib.yaml, pairs.csv
     ├── rgb/{left,right}/<timestamp_ns>.png, rgb/timestamps.csv
-    ├── semantic/{left,right}/
     ├── events/left.h5, right.h5, trigger.txt
     ├── lidar_ins/scans.pcd, traj.txt
-    ├── depth/{dense,sparse,support,moving,disparity}/<timestamp_ns>.png, frames.csv, meta.json
+    ├── depth/{dense,sparse,support,moving,disparity}/<timestamp_ns>.png, frames.csv, disparity.txt, meta.json
     ├── preview/rgb.avi, events.avi
     └── raw/<id>.bag
 ```
@@ -37,13 +36,12 @@ recording name (`dawn_01`, `day_suburbs`, ...) is kept in `sequences.csv`, colum
 | File | Format | What to know |
 |---|---|---|
 | `rgb/*/*.png` | PNG, 1280×720 | raw (distorted) images; intrinsics in `calib.yaml` |
-| `semantic/*/*.png` | PNG | Cityscapes palette colours, on the raw image |
 | `events/left.h5`, `right.h5` | HDF5 | datasets `events/x` (uint16, 0–1279), `events/y` (uint16, 0–719), `events/p` (uint8, 1 = ON, 0 = OFF), `events/t` (uint32, µs after `t_offset`, sorted), `t_offset` (int64, µs since the Unix epoch), `ms_to_idx` (uint64, `ms_to_idx[k]` = index of the first event with `t >= 1000·k`). Zstandard-compressed: `import hdf5plugin` before reading. See [Reading the events](../README.md#reading-the-events) |
 | `events/trigger.txt` | text | one trigger edge per line, ns since the Unix epoch, two edges per 50 ms cycle |
 | `lidar_ins/scans.pcd` | PCD | the accumulated LiDAR map, in the map frame |
 | `lidar_ins/traj.txt` | text, 8 columns | `# timestamp x y z q_x q_y q_z q_w`: the IMU pose in the map frame, timestamp in seconds |
 | `depth/dense/*.png`, `depth/sparse/*.png` | PNG, 16 bit | metres = value / 256, 0 = no depth |
-| `depth/disparity/*.png` | PNG, 16 bit | pixels = value / 64, 0 = no disparity |
+| `depth/disparity/*.png` | PNG, 16 bit | pixels = value / 64, 0 = no disparity; computed from `dense` (see [Disparity](#disparity-and-right-camera-labels)); `depth/disparity.txt` describes it |
 | `depth/support/*.png` | PNG, 8 bit | 0 = measured LiDAR point, 1 to 254 = distance in pixels to the nearest measured pixel, 255 = no depth |
 | `depth/moving/*.png` | PNG, 8 bit | 255 = depth on an object that the live LiDAR sweep shows moving, 0 = not |
 | `depth/frames.csv`, `depth/meta.json` | CSV, JSON | per-frame diagnostics of the depth run; encodings and rectified intrinsics |
@@ -53,10 +51,10 @@ recording name (`dawn_01`, `day_suburbs`, ...) is kept in `sequences.csv`, colum
 
 ## Timestamps and pairing
 
-- Frame names are PC-clock timestamps in nanoseconds. `rgb/left`, `semantic/left` and `depth/*` use the **left**
+- Frame names are PC-clock timestamps in nanoseconds. `rgb/left` and `depth/*` use the **left**
   stamp; `rgb/right` has its own stamps.
 - Left and right frames are matched **only** through `pairs.csv` (`stem` → `right_file`), never by file name.
-- `rgb/` and `semantic/` are on the **raw (distorted)** images; `depth/` is on the **rectified left** image.
+- `rgb/` is on the **raw (distorted)** images; `depth/` is on the **rectified left** image.
 - The event cameras record the 20 Hz hardware trigger, GPS-aligned, with two edges per 50 ms cycle. Event time
   is `t_offset + t` (µs).
 - More on timing in the [data notes](DATA_NOTES.md#timing).
@@ -87,10 +85,14 @@ guessed (1,739 of 31,031, listed in `depth/frames.csv`).
 
 ## Disparity and right-camera labels
 
-The semantic labels are made on the left camera. To work on the right camera, use the **disparity**
-(`depth/disparity/<stem>.png`, 16-bit, **pixels = value / 64**, 0 = none): a pixel (x, y) of the rectified left
-image is seen at (x − disparity, y) in the rectified right image. The [toolkit](../toolkit/README.md#3-recipes)
-turns any left label map into a complete right label map with this geometry.
+The **disparity** (`depth/disparity/<stem>.png`, 16-bit, **pixels = value / 64**, 0 = none) links the left and right
+rectified images: a pixel (x, y) of the rectified left image is seen at (x − disparity, y) in the rectified right image.
+It is computed from the dense depth, **disparity = f·B / depth**, with **f·B = −`P_rect_right[0,3]`** of `calib.yaml`
+(also written in `depth/disparity.txt`), so it is on the rectified left image like the depth.
+
+It lets you move labels made on the left camera to the right camera. The [toolkit](../toolkit/README.md#3-recipes)
+turns any left label map into a complete right label map with this geometry. The dataset's own semantic labels are planned
+for a later version; until then, use your own left labels.
 
 <p align="center"><img src="media/right_labels.jpg" alt="Right-camera labels made from the left labels and the disparity" width="900"></p>
 

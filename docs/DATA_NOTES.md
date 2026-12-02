@@ -41,6 +41,7 @@ name is in brackets (`sequences.csv`, column `recording_name`).
 
 ## Semantic segmentation
 
+- **Not part of v1.0**: the labels are planned for a later version. The notes below describe them for that release.
 - The labels are automatic (a network trained on Cityscapes), one per RGB image, on the raw images.
 - About 3 to 6 % of the pixels of the left and right labels carry colours outside the 19 Cityscapes classes;
   treat them as unknown (the toolkit maps them to void, 255).

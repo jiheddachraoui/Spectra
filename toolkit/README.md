@@ -32,7 +32,7 @@ python scripts/quickstart_read.py --root /path/to/SPECTRA --seq 2024-10-24-08-15
 - `--seq` is the sequence you want. Sequences are named after their recording time. To see which ones you have,
   look inside `SPECTRA/sequences/`.
 
-The script prints what one moment of the drive contains: the two images, the depth, the labels and the events.
+The script prints what one moment of the drive contains: the two images, the depth, the disparity (and the labels, when there are some) and the events.
 If that works, everything is set up.
 
 ## 3. Recipes
@@ -61,15 +61,15 @@ Add `--side right` for the right event camera, and `--max-seconds 10` to render 
 
 ### 🏷️ Get labels for the right camera
 
-The dataset's labels (road, car, person, ...) are made on the **left** camera. This tool builds matching labels
-for the **right** camera, using the depth to know where each pixel lands:
+Labels (road, car, person, ...) are usually made on the **left** camera. This tool builds matching labels for the
+**right** camera, using the disparity to know where each pixel lands. SPECTRA v1.0 has no labels of its own yet
+(they are planned for a later version), so give it your own left labels with `--left-labels`:
 
 ```bash
-python scripts/label_right.py --root /path/to/SPECTRA --seq 2024-10-24-08-15-20 --out right_labels
+python scripts/label_right.py --root /path/to/SPECTRA --seq 2024-10-24-08-15-20 --left-labels my_labels/ --out right_labels
 ```
 
-Use `--seq all` to do every sequence at once. Have your own left labels, for example from your network? Add
-`--left-labels my_labels/` and the tool converts those instead.
+Use `--seq all` to do every sequence at once. `my_labels/` holds your left label PNGs, for example from your network.
 
 ### 💾 Extract data from the original recordings
 
@@ -102,7 +102,7 @@ pair = next(p for p in seq.pairs if seq.depth(p["stem"]) is not None)
 
 left   = seq.rgb(pair, "left")             # the left image
 right  = seq.rgb(pair, "right")            # the right image
-labels = seq.semantic(pair, "left")        # what each pixel is (road, car, ...)
+labels = seq.semantic(pair, "left")        # what each pixel is (road, car, ...); None when there are no labels (not in v1.0)
 depth  = seq.depth(pair["stem"])           # distance of each pixel, in metres
 ```
 
@@ -118,7 +118,7 @@ with seq.events("left") as ev:
     events = ev.window(t - 25_000, t + 25_000)
     picture = sp.render(events)
 
-# labels for the right camera, from the left ones
+# labels for the right camera, from your left ones (labels is None in v1.0: use your own left labels here)
 right_labels, how = sp.label_right(seq.rig, labels, seq.disparity(pair["stem"]))
 
 # list every sequence you have
@@ -185,7 +185,7 @@ per sequence.
 SPECTRA/sequences/<id>/
 ├── calib.yaml, pairs.csv
 ├── rgb/{left,right}/<stamp>.png                    raw (distorted) images
-├── semantic/{left,right}/                          labels on the raw images
+├── semantic/{left,right}/                          labels on the raw images (planned, not in v1.0)
 ├── depth/{dense,sparse,support,moving,disparity}/<stem>.png    rectified left image
 ├── events/left.h5, right.h5, trigger.txt
 └── lidar_ins/traj.txt, scans.pcd

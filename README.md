@@ -36,8 +36,8 @@ second. This makes them very good where normal cameras struggle: fast motion, da
 
 **SPECTRA** lets you study them on the road. We mounted **two event cameras next to two normal (RGB) cameras**,
 added a **LiDAR** and an **RTK-GPS/INS**, and drove through towns, suburbs and tunnels by day, at dawn and at
-night. Every RGB frame comes with **dense depth**, **stereo disparity** and **semantic labels**, so you can train
-and test models for depth, segmentation and more.
+night. Every RGB frame comes with **dense depth** and **stereo disparity**, so you can train and test models for depth,
+stereo and more. Semantic labels are planned for a later version.
 
 SPECTRA was made by the [LITIS laboratory](https://www.litislab.fr/) (Normandie Université / INSA Rouen) within
 the [ANR CERBERE project](https://litis-cerbere.univ-rouen.fr/).
@@ -51,7 +51,7 @@ the [ANR CERBERE project](https://litis-cerbere.univ-rouen.fr/).
 
 | 🎬 **27** sequences | ⏱️ **26 min** of driving | 🛣️ **10.7 km** | 📅 **5** recording days |
 |:---:|:---:|:---:|:---:|
-| 📷 **31,206** stereo RGB pairs | 🌊 **29,292** frames with dense depth | ⚡ **28.4 billion** events | 💾 about **820 GB** |
+| 📷 **31,206** stereo RGB pairs | 🌊 **29,292** frames with dense depth | ⚡ **28.4 billion** events | 💾 about **378 GB** |
 
 ## The car
 
@@ -78,11 +78,12 @@ Each sequence folder holds:
 |---|---|---|
 | 📷 | Stereo RGB images | `rgb/` |
 | ⚡ | Stereo event streams, plus the camera trigger | `events/` |
-| 🏷️ | Semantic segmentation of both RGB cameras (19 Cityscapes classes) | `semantic/` |
 | 🌊 | Dense depth up to 50 m, and stereo disparity | `depth/` |
 | 📡 | LiDAR map and the car's trajectory | `lidar_ins/` |
 | 🎞️ | Small preview videos | `preview/` |
 | 💾 | The original ROS recording with every sensor | `raw/` |
+
+Semantic segmentation of the RGB cameras (19 Cityscapes classes) is planned for a later version and is not part of v1.0.
 
 <p align="center"><img src="docs/media/depth_day_suburbs.jpg" alt="RGB image, events and dense depth of the same frames" width="900"></p>
 <p align="center"><sub>One sequence, three views: RGB image, events and dense depth (red = near, blue = far).</sub></p>
@@ -261,23 +262,22 @@ A longer version that prints the INS, both IMUs and one scan, and matches them i
 
 ## Download
 
-The data will be available from the project page (link at publication). You can download **one archive per
+The data is distributed from the [project page](https://litis-cerbere.univ-rouen.fr/spectra/index.html). You can download **one archive per
 sequence and per data type**, so you only fetch what you need:
 
 | Archive | Contents |
 |---|---|
-| `<id>_rgb.zip` | stereo RGB images |
+| `<id>_rgb.zip` | stereo RGB images (faces and licence plates blurred) and `timestamps.csv` |
 | `<id>_events.zip` | both event streams and the trigger file |
-| `<id>_semantic.zip` | segmentation of both cameras |
-| `<id>_depth.zip` | dense depth, disparity and their extra maps |
+| `<id>_depth.zip` | dense depth, stereo disparity and their extra maps |
 | `<id>_lidar_ins.zip` | LiDAR map and trajectory |
 | `<id>_calib.zip` | calibration and the left/right frame pairs |
 | `<id>_preview.zip` | the two preview videos |
-| `<id>.bag` | the original ROS recording (large) |
-| `calibration.zip`, `sequences.csv` | calibration files and the list of sequences |
+| `<id>.bag` | the original ROS recording, without the camera images (large) |
+| `calibration.zip`, `sequences.csv`, `FILES.json` | calibration files, the list of sequences, and the list of every archive with its size and SHA-256 |
 
-Unzip all archives into the same folder: they rebuild the `SPECTRA/` tree. To check the files, run
-`cd SPECTRA && sha256sum -c --ignore-missing SHA256SUMS`.
+Unzip all archives into the same folder: they rebuild the `SPECTRA/` tree. `FILES.json` gives the size and SHA-256 of
+every archive, and the project page's download script checks them for you.
 
 ## Good to know
 
