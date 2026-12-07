@@ -16,8 +16,6 @@ Every download unpacks into the same tree:
 ```
 SPECTRA/
 ├── sequences.csv
-├── calibration/
-│   └── {2024-10, 2024-11, 2025-07}/calib.yaml, source/
 └── sequences/<id>/
     ├── calib.yaml, pairs.csv
     ├── rgb/{left,right}/<timestamp_ns>.png, rgb/timestamps.csv
@@ -38,8 +36,8 @@ recording name (`dawn_01`, `day_suburbs`, ...) is kept in `sequences.csv`, colum
 | `rgb/*/*.png` | PNG, 1280×720 | raw (distorted) images; intrinsics in `calib.yaml` |
 | `events/left.h5`, `right.h5` | HDF5 | datasets `events/x` (uint16, 0–1279), `events/y` (uint16, 0–719), `events/p` (uint8, 1 = ON, 0 = OFF), `events/t` (uint32, µs after `t_offset`, sorted), `t_offset` (int64, µs since the Unix epoch), `ms_to_idx` (uint64, `ms_to_idx[k]` = index of the first event with `t >= 1000·k`). Zstandard-compressed: `import hdf5plugin` before reading. See [Reading the events](../README.md#reading-the-events) |
 | `events/trigger.txt` | text | one trigger edge per line, ns since the Unix epoch, two edges per 50 ms cycle |
-| `lidar_ins/scans.pcd` | PCD | the accumulated LiDAR map, in the map frame |
-| `lidar_ins/traj.txt` | text, 8 columns | `# timestamp x y z q_x q_y q_z q_w`: the IMU pose in the map frame, timestamp in seconds |
+| `lidar_ins/scans.pcd` | PCD | the accumulated LiDAR map, in the same frame as `traj.txt`: local ENU, 5 cm voxels, fields `x y z intensity normal_x normal_y normal_z curvature` (normals and curvature are 0) |
+| `lidar_ins/traj.txt` | text, 8 columns | `timestamp x y z q_x q_y q_z q_w`: the LiDAR pose, one per scan (20 Hz), timestamp in seconds. Frame: local ENU (x East, y North, z Up) with the WGS84 origin in the file header; LiDAR-inertial odometry (Faster-LIO) anchored to the iXblue INS positions, so it does not drift |
 | `depth/dense/*.png`, `depth/sparse/*.png` | PNG, 16 bit | metres = value / 256, 0 = no depth |
 | `depth/disparity/*.png` | PNG, 16 bit | pixels = value / 64, 0 = no disparity; computed from `dense` (see [Disparity](#disparity-and-right-camera-labels)); `depth/disparity.txt` describes it |
 | `depth/support/*.png` | PNG, 8 bit | 0 = measured LiDAR point, 1 to 254 = distance in pixels to the nearest measured pixel, 255 = no depth |
@@ -78,7 +76,7 @@ from LiDAR points of the same semantic region.
 **Why this way?** LiDAR alone is accurate but sparse, and a map built from it smears moving objects. Stereo
 networks give dense depth but less accurate, with soft edges. These maps keep the LiDAR values and only use the
 segmentation to decide where they spread. Frames where the map could not be confirmed are left empty rather than
-guessed (1,739 of 31,031, listed in `depth/frames.csv`).
+guessed (1,739 of 29,387, the rows with `m2s_src` = `unsure` in `depth/frames.csv`).
 
 **Format:** 16-bit PNG, **metres = value / 256**, 0 = no depth, on the rectified left image (`R_rect_left`,
 `P_rect_left` in `calib.yaml`).
@@ -104,19 +102,20 @@ for a later version; until then, use your own left labels.
 | **2024-11** | the November 2024 sessions | Kalibr, 2024-11-04 | target-based, refined on the data | GRIL-Calib |
 | **2025-07** | the 2025-07-22 session | Kalibr, 2025-07-18 | 2025-07-18 | OA-LICalib |
 
-`calibration/<epoch>/calib.yaml` holds the values of each epoch and `source/` the original result files. Each
-sequence also has its own `calib.yaml`: the exact values its depth maps were made with.
+Each sequence has its own `calib.yaml`: the exact values its depth maps were made with.
 
 - Camera ids: `cam0 = rgb_left`, `cam1 = rgb_right`, `cam2 = event_left`, `cam3 = event_right`.
 - `T_a_b` means **p_a = T_a_b · p_b**. Reference: the raw `rgb_left` camera.
-- `T_rgb_left_trajectory`: from the frame of `lidar_ins/traj.txt` to `rgb_left`.
+- `T_rgb_left_trajectory`: from the frame of `lidar_ins/traj.txt` (the LiDAR body frame) to `rgb_left`.
+- `time_lag_imu_to_lidar_s`: the same instant is stamped *t* in the LiDAR data and *t* + lag in the INS data (0.004 s in 2024-10, 0.006 s in 2024-11, 0.018 s in 2025-07).
+- `event_stereo_rectification`: the rectification of the pair of event cameras, like `stereo_rectification` for the RGB pair.
 
 | | 2024 (Oct and Nov) | 2025-07 |
 |---|---|---|
 | LiDAR position in camera frame (m) | (0.2494, −0.0567, −0.0446) | (0.2394, −0.0831, −0.0026) |
 | LiDAR position in IMU frame (m) | (0.3096, −0.0794, −0.0160) | (0.3174, −0.0844, −0.0226) |
 | LiDAR–IMU rotation | 0.79° | 1.62° |
-| LiDAR–IMU time lag | −0.0729 s | in the calibration file |
+| LiDAR–IMU time lag | 0.004 s (Oct), 0.006 s (Nov) | 0.018 s |
 
 <details>
 <summary><b><code>calib.yaml</code> structure (per sequence)</b></summary>
@@ -126,7 +125,7 @@ sequence: 2024-11-29-11-08-17
 epoch: 2024-11
 convention: "T_a_b: p_a = T_a_b * p_b, reference = rgb_left (raw)"
 cameras:
-  rgb_left:    {kalibr_id: cam0, model: pinhole-radtan, resolution: [1280, 720],
+  rgb_left:    {model: pinhole-radtan, resolution: [1280, 720],
                 intrinsics_fu_fv_cu_cv: [...], distortion: [...]}
   rgb_right:   {...}
   event_left:  {...}
@@ -136,6 +135,8 @@ extrinsics:
   T_rgb_left_lidar, T_lidar_imu, T_rgb_left_imu, T_rgb_left_trajectory   # 4x4 each
 time_lag_imu_to_lidar_s: ...
 stereo_rectification:             # the rectified frame of the depth maps and the disparity
+  R_rect_left, R_rect_right, P_rect_left, P_rect_right, baseline_m, ...
+event_stereo_rectification:       # the same for the two event cameras
   R_rect_left, R_rect_right, P_rect_left, P_rect_right, baseline_m, ...
 ```
 
@@ -152,7 +153,7 @@ python toolkit/scripts/raw_bag.py events  raw/<id>.bag --side left --out events/
 python toolkit/scripts/raw_bag.py trigger raw/<id>.bag --out events/trigger.txt
 ```
 
-The LiDAR map and trajectory (`lidar_ins/`) come from [Faster-LIO](https://github.com/gaoxiang12/faster-lio); the
+The LiDAR map and trajectory (`lidar_ins/`) come from [Faster-LIO](https://github.com/gaoxiang12/faster-lio), with the trajectory anchored to the INS positions; the
 settings used for SPECTRA are in [`toolkit/faster_lio/`](../toolkit/faster_lio).
 
 <p align="center"><img src="media/lidar_maps.png" alt="LiDAR maps built with Faster-LIO from SPECTRA drives" width="560"></p>

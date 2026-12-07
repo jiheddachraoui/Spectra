@@ -240,6 +240,7 @@ toolkit/
 ├── spectra/               the Python package
 │   ├── dataset.py         Sequence: finds and reads the files of a sequence
 │   ├── rectify.py         StereoRig: lines images up with the depth, depth -> disparity
+│   ├── depth.py           edge_band: mask of the pixels near depth edges
 │   ├── semantic.py        class names and colours
 │   ├── events.py          reads event files, draws events as pictures
 │   └── stereo_labels.py   label_right: labels for the right camera

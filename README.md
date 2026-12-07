@@ -49,9 +49,9 @@ the [ANR CERBERE project](https://litis-cerbere.univ-rouen.fr/).
 
 ## At a glance
 
-| 🎬 **27** sequences | ⏱️ **26 min** of driving | 🛣️ **10.7 km** | 📅 **5** recording days |
+| 🎬 **26** sequences | ⏱️ **25 min** of driving | 🛣️ **10.2 km** | 📅 **4** recording days |
 |:---:|:---:|:---:|:---:|
-| 📷 **31,206** stereo RGB pairs | 🌊 **29,292** frames with dense depth | ⚡ **28.4 billion** events | 💾 about **378 GB** |
+| 📷 **29,553** stereo RGB pairs | 🌊 **27,648** frames with dense depth | ⚡ **25.7 billion** events | 💾 about **352 GB** |
 
 ## The car
 
@@ -97,7 +97,6 @@ Each sequence is named after the time it was recorded, `YYYY-MM-DD-HH-MM-SS`.
 
 | Day | Conditions | Sequences |
 |---|---|---|
-| 2024-10-03 | 🏙️ city street, day | `2024-10-03-15-01-07` |
 | 2024-10-24 | 🌅 dawn, low light | `2024-10-24-08-15-20`, `2024-10-24-08-15-34` |
 | 2024-11-28 | 🌙 night, suburbs | `2024-11-28-18-25-59` |
 | 2024-11-29 | 🚇 tunnels, and suburbs by day | `2024-11-29-11-08-17`, `2024-11-29-11-13-51`, `2024-11-29-11-27-15` |
@@ -221,7 +220,7 @@ then the `event_left` camera model of `calib.yaml`. More in **[docs/DATA_FORMAT.
 
 - **Time.** Each message has a `header.stamp`, the time of the measurement. Use it to match the sensors, and take the nearest sample (the INS and the IMUs run at 100 to 200 Hz).
 - **LiDAR.** Points with `range = 0` have no return and can be dropped. The point time `t` lets you correct the motion of the car during a scan.
-- **With the released files.** `lidar_ins/traj.txt` has one pose of the iXblue IMU per scan (Faster-LIO), and `calib.yaml` has the LiDAR to iXblue IMU transform (`T_lidar_imu`) and its time lag (`time_lag_imu_to_lidar_s`). Match each pose to the nearest scan by time.
+- **With the released files.** `lidar_ins/traj.txt` has one LiDAR pose per scan (a local ENU frame tied to the INS positions), and `calib.yaml` has the LiDAR to iXblue IMU transform (`T_lidar_imu`) and its time lag (`time_lag_imu_to_lidar_s`). Match each pose to the nearest scan by time.
 - **Reading.** Read all the topics you need in one pass, as below, and save what you keep (for example with `numpy.savez`).
 
 ```python
@@ -274,7 +273,7 @@ sequence and per data type**, so you only fetch what you need:
 | `<id>_calib.zip` | calibration and the left/right frame pairs |
 | `<id>_preview.zip` | the two preview videos |
 | `<id>.bag` | the original ROS recording, without the camera images (large) |
-| `calibration.zip`, `sequences.csv`, `FILES.json` | calibration files, the list of sequences, and the list of every archive with its size and SHA-256 |
+| `sequences.csv`, `FILES.json` | the list of sequences, and the list of every archive with its size and SHA-256 |
 
 Unzip all archives into the same folder: they rebuild the `SPECTRA/` tree. `FILES.json` gives the size and SHA-256 of
 every archive, and the project page's download script checks them for you.

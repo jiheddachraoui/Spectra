@@ -17,8 +17,7 @@ name is in brackets (`sequences.csv`, column `recording_name`).
 
 ## Stereo rectification
 
-- Residual yaw at most 1.5 px on 23 sequences; 1.6 to 2.1 px on `2024-10-03-15-01-07` (street_03),
-  `2025-07-22-15-51-18` and `2025-07-22-16-44-09`.
+- Residual yaw at most 1.5 px on 23 sequences; 1.6 px on `2025-07-22-15-51-18` and `2025-07-22-16-44-09`.
 - For the night sequence (`2024-11-28-18-25-59`, night_suburbs2) the yaw could not be measured: 10.7 px is applied
   (the 2024-11 day sequences have 10.6 to 11.6 px); the true value is probably between 11 and 16 px.
 - A vertical offset of 0.9 to 2.4 px between the rectified images remains (3.2 px at night).
@@ -27,10 +26,13 @@ name is in brackets (`sequences.csv`, column `recording_name`).
 ## Depth
 
 - Depth is **pseudo ground truth** from the LiDAR map, up to 50 m.
-- On 1,739 of 31,031 frames (5.6 %) the map could not be confirmed on the live LiDAR sweeps, so their depth is
+- The depth maps were generated from the Faster-LIO map before the INS anchoring. Each frame uses only the part of the map around it, aligned to the live LiDAR sweep of that frame, so the anchoring does not change them. `traj.txt` and `scans.pcd` are the INS-anchored versions.
+- Near depth edges one pixel sees two surfaces. Excluding the pixels within 3 px of a depth edge (`spectra.edge_band`, about 20 % of the depth pixels, computed from `dense` alone) raises agreement with the raw LiDAR scan from 91 % to 97.8 % (within 10 %).
+- The short-term motion of `traj.txt` comes from Faster-LIO, so to evaluate LiDAR-inertial odometry, compare with the INS positions (`navsatfix` in the bag) over segments of 100 m or more, and the heading with the INS orientation (`/ixblue_ins_driver/standard/imu`), which is measured with fibre-optic gyroscopes.
+- On 1,739 of 29,387 frames (5.9 %) the map could not be confirmed on the live LiDAR sweeps, so their depth is
   empty (all values 0); they are the rows with `m2s_src` = `unsure` in `depth/frames.csv`.
 - Three frames have no moving-object mask; their depth is valid.
-- Not every stereo pair has a depth file (31,031 of 31,206 do). Always test that a file exists.
+- Not every stereo pair has a depth file (29,387 of 29,553 do). Always test that a file exists.
 
 ## Disparity
 
