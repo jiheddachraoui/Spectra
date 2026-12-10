@@ -21,6 +21,7 @@ SPECTRA/
     ├── rgb/{left,right}/<timestamp_ns>.png, rgb/timestamps.csv
     ├── events/left.h5, right.h5, trigger.txt
     ├── lidar_ins/scans.pcd, traj.txt
+    ├── lidar_bin/lidar/<header_stamp_ns>.bin, timestamps.csv, column_t_ns.npy
     ├── depth/{dense,sparse,support,moving,disparity}/<timestamp_ns>.png, frames.csv, disparity.txt, meta.json
     ├── preview/rgb.avi, events.avi
     └── raw/<id>.bag
@@ -38,6 +39,9 @@ recording name (`dawn_01`, `day_suburbs`, ...) is kept in `sequences.csv`, colum
 | `events/trigger.txt` | text | one trigger edge per line, ns since the Unix epoch, two edges per 50 ms cycle |
 | `lidar_ins/scans.pcd` | PCD | the accumulated LiDAR map, in the same frame as `traj.txt`: local ENU, 5 cm voxels, fields `x y z intensity normal_x normal_y normal_z curvature` (normals and curvature are 0) |
 | `lidar_ins/traj.txt` | text, 8 columns | `timestamp x y z q_x q_y q_z q_w`: the LiDAR pose, one per scan (20 Hz), timestamp in seconds. Frame: local ENU (x East, y North, z Up) with the WGS84 origin in the file header; LiDAR-inertial odometry (Faster-LIO) anchored to the iXblue INS positions, so it does not drift |
+| `lidar_bin/lidar/*.bin` | binary, float32 | one raw scan of the Ouster OS1-32 (20 Hz), as in KITTI: 32 × 1024 points × `x y z intensity` (metres, LiDAR frame), all points in sensor order (point *i* = ring *i* // 1024, column *i* % 1024), (0, 0, 0) = no return. **Not deskewed.** Named by the scan's `header.stamp` in ns. Read with `np.fromfile(f, np.float32).reshape(-1, 4)` |
+| `lidar_bin/timestamps.csv` | CSV | `file`, `header_stamp_ns`, `bag_time_ns`, `n_points`, one row per scan in time order |
+| `lidar_bin/column_t_ns.npy` | NumPy, uint32 | (scans × 1024): time of each column after `header_stamp_ns`, the same for the 32 rings, rows in the order of `timestamps.csv`. Use it to deskew a scan with the trajectory |
 | `depth/dense/*.png`, `depth/sparse/*.png` | PNG, 16 bit | metres = value / 256, 0 = no depth |
 | `depth/disparity/*.png` | PNG, 16 bit | pixels = value / 64, 0 = no disparity; computed from `dense` (see [Disparity](#disparity-and-right-camera-labels)); `depth/disparity.txt` describes it |
 | `depth/support/*.png` | PNG, 8 bit | 0 = measured LiDAR point, 1 to 254 = distance in pixels to the nearest measured pixel, 255 = no depth |
@@ -55,6 +59,9 @@ recording name (`dawn_01`, `day_suburbs`, ...) is kept in `sequences.csv`, colum
 - `rgb/` is on the **raw (distorted)** images; `depth/` is on the **rectified left** image.
 - The event cameras record the 20 Hz hardware trigger, GPS-aligned, with two edges per 50 ms cycle. Event time
   is `t_offset + t` (µs).
+- LiDAR: a pose of `lidar_ins/traj.txt` is stamped about 9 ms before the `header_stamp_ns` of its scan in
+  `lidar_bin/`. Match each pose to the scan with the nearest `header_stamp_ns`; the first 5 to 9 scans of a
+  sequence have no pose. Do not match on `bag_time_ns`, which jitters by up to 100 ms.
 - More on timing in the [data notes](DATA_NOTES.md#timing).
 
 ## Dense depth

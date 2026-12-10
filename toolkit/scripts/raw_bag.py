@@ -4,7 +4,7 @@
     python scripts/raw_bag.py info    BAG
     python scripts/raw_bag.py events  BAG --side left  --out left.h5          # same layout as events/left.h5
     python scripts/raw_bag.py trigger BAG              --out trigger.txt      # as events/trigger.txt
-    python scripts/raw_bag.py lidar   BAG              --out lidar/           # <bag time ns>.bin, float32 x y z intensity
+    python scripts/raw_bag.py lidar   BAG              --out lidar/           # <header.stamp ns>.bin, float32 x y z intensity
     python scripts/raw_bag.py gnss    BAG              --out gnss.csv         # INS position fixes
 
 Needs the ROS 1 Python package `rosbag` (ROS Noetic, or `pip install --extra-index-url
@@ -116,6 +116,7 @@ _PC2_TYPES = {1: "i1", 2: "u1", 3: "i2", 4: "u2", 5: "i4", 6: "u4", 7: "f4", 8: 
 def cmd_lidar(args):
     os.makedirs(args.out, exist_ok=True)
     n = 0
+    rows = []  # named by header.stamp, as in the release (lidar_bin/); the bag record time jitters
     with open_bag(args.bag) as bag:
         for _, msg, t in bag.read_messages(topics=[TOPICS["lidar"]]):
             fields = {f.name: (_PC2_TYPES[f.datatype], f.offset) for f in msg.fields}
@@ -124,8 +125,14 @@ def cmd_lidar(args):
                               "offsets": [fields[k][1] for k in names], "itemsize": msg.point_step})
             pts = np.frombuffer(msg.data, dtype, msg.width * msg.height)
             xyzi = np.stack([pts[k].astype(np.float32) for k in names], axis=1)  # all points, (0,0,0) = no return
-            xyzi.tofile(os.path.join(args.out, f"{t.to_nsec()}.bin"))
+            stamp = msg.header.stamp.to_nsec()
+            xyzi.tofile(os.path.join(args.out, f"{stamp}.bin"))
+            rows.append((f"{stamp}.bin", stamp, t.to_nsec(), len(xyzi)))
             n += 1
+    with open(os.path.join(args.out, "timestamps.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["file", "header_stamp_ns", "bag_time_ns", "n_points"])
+        w.writerows(sorted(rows, key=lambda r: r[1]))
     print(f"{n} scans written to {args.out} (float32 x y z intensity, LiDAR frame, metres)")
 
 

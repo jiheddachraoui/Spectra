@@ -7,6 +7,7 @@
         depth/{dense,sparse,support,moving,disparity}/<stem>.png   rectified left frame
         events/{left,right}.h5, events/trigger.txt
         lidar_ins/traj.txt, lidar_ins/scans.pcd
+        lidar_bin/lidar/<header_stamp_ns>.bin, lidar_bin/timestamps.csv, lidar_bin/column_t_ns.npy
 
 Left and right frames are matched only through pairs.csv (stem -> right_file), never by name.
 Not every pair has depth / disparity: the readers return None when a file is missing.
@@ -94,7 +95,7 @@ class Sequence:
         """255 = depth on a moving object, 0 = not."""
         return self._png("moving", stem)
 
-    # ---- events, trigger, trajectory
+    # ---- events, trigger, trajectory, LiDAR scans
 
     def events(self, side: str = "left") -> EventFile:
         return EventFile(self.dir / "events" / f"{side}.h5")
@@ -104,8 +105,33 @@ class Sequence:
         return np.loadtxt(self.dir / "events" / "trigger.txt", dtype=np.int64, ndmin=1)
 
     def trajectory(self) -> np.ndarray:
-        """lidar_ins/traj.txt as an (N, 8) array: timestamp_s, x, y, z, qx, qy, qz, qw (IMU pose in the map frame)."""
+        """lidar_ins/traj.txt as an (N, 8) array: timestamp_s, x, y, z, qx, qy, qz, qw (LiDAR pose, local ENU frame)."""
         return np.loadtxt(self.dir / "lidar_ins" / "traj.txt", comments="#", ndmin=2)
+
+    @cached_property
+    def lidar_stamps_ns(self) -> np.ndarray:
+        """header.stamp (ns) of every raw LiDAR scan in lidar_bin/, in time order (row k = scan k)."""
+        with open(self.dir / "lidar_bin" / "timestamps.csv", newline="") as f:
+            return np.array([int(r["header_stamp_ns"]) for r in csv.DictReader(f)], dtype=np.int64)
+
+    def lidar_scan(self, k: int) -> np.ndarray:
+        """Raw scan k as a (32, 1024, 4) float32 array: x, y, z (m, LiDAR frame), intensity.
+        Row = ring, column = firing column; (0, 0, 0) = no return. Not deskewed."""
+        f = self.dir / "lidar_bin" / "lidar" / f"{self.lidar_stamps_ns[k]}.bin"
+        return np.fromfile(f, dtype=np.float32).reshape(32, 1024, 4)
+
+    def lidar_column_t_ns(self) -> np.ndarray:
+        """(scans, 1024) uint32: time of each column after the scan's header.stamp, for deskewing."""
+        return np.load(self.dir / "lidar_bin" / "column_t_ns.npy")
+
+    def lidar_pose_index(self, max_gap_ms: float = 20.0) -> np.ndarray:
+        """For each scan, the row of trajectory() that belongs to it, or -1 (the first scans have no pose).
+        A pose is stamped about 9 ms before the header.stamp of its scan, so the nearest pose is taken."""
+        t_pose = np.round(self.trajectory()[:, 0] * 1e9).astype(np.int64)
+        t_scan = self.lidar_stamps_ns
+        j = np.clip(np.searchsorted(t_pose, t_scan), 1, len(t_pose) - 1)
+        j = np.where(np.abs(t_pose[j - 1] - t_scan) < np.abs(t_pose[j] - t_scan), j - 1, j)
+        return np.where(np.abs(t_pose[j] - t_scan) <= max_gap_ms * 1e6, j, -1)
 
 
 def sequence_ids(root: str | Path) -> list:

@@ -121,6 +121,10 @@ with seq.events("left") as ev:
 # labels for the right camera, from your left ones (labels is None in v1.0: use your own left labels here)
 right_labels, how = sp.label_right(seq.rig, labels, seq.disparity(pair["stem"]))
 
+# a raw LiDAR scan (32 rings x 1024 columns x x, y, z, intensity) and its pose in the trajectory (-1 = none)
+scan = seq.lidar_scan(100)
+pose = seq.trajectory()[seq.lidar_pose_index()[100]]
+
 # list every sequence you have
 print(sp.sequence_ids("/path/to/SPECTRA"))
 ```
@@ -188,7 +192,8 @@ SPECTRA/sequences/<id>/
 ├── semantic/{left,right}/                          labels on the raw images (planned, not in v1.0)
 ├── depth/{dense,sparse,support,moving,disparity}/<stem>.png    rectified left image
 ├── events/left.h5, right.h5, trigger.txt
-└── lidar_ins/traj.txt, scans.pcd
+├── lidar_ins/traj.txt, scans.pcd
+└── lidar_bin/lidar/<header_stamp_ns>.bin, timestamps.csv, column_t_ns.npy   raw LiDAR scans
 ```
 
 - Depth: 16-bit PNG, metres = value / 256, 0 = none. Disparity: 16-bit PNG, pixels = value / 64, 0 = none.
