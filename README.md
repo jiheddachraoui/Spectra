@@ -331,8 +331,9 @@ If SPECTRA helps your work, please cite:
 
 ## License
 
-The code in this repository is under the [BSD 3-Clause License](LICENSE). The license of the data will be
-announced with the release.
+The code in this repository is under the [BSD 3-Clause License](LICENSE). The data are under the
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) license: free for research and other
+non-commercial use, with attribution; for commercial use, contact us.
 
 ## Acknowledgements
 
