@@ -337,9 +337,8 @@ announced with the release.
 ## Acknowledgements
 
 This work was supported by the French National Research Agency (ANR) through the
-[CERBERE project](https://doi.org/10.67599/ANR-21-CE22-0006). Part of this work was carried out using the
-computational resources of CRIANN (Normandy, France). We would like to thank Arnaud Citerin for setting up the
-hosting of the dataset.
+[CERBERE project](https://doi.org/10.67599/ANR-21-CE22-0006). We would like to thank Arnaud Citerin for setting up
+the hosting of the dataset.
 
 ## Contact
 
