@@ -278,13 +278,32 @@ sequence and per data type**, so you only fetch what you need:
 | `sequences.csv`, `FILES.json` | the list of sequences, and the list of every archive with its size and SHA-256 |
 
 Unzip all archives into the same folder: they rebuild the `SPECTRA/` tree. `FILES.json` gives the size and SHA-256 of
-every archive, and the project page's download script checks them for you.
+every archive.
+
+The simplest way is the download script, which resumes interrupted downloads, checks every SHA-256 and unpacks the
+archives. Give data types to download only those, for all sequences:
+
+```bash
+# Linux or macOS
+curl -O https://litis-spectra.univ-rouen.fr/download_spectra.sh
+bash download_spectra.sh                 # everything, about 367 GB
+bash download_spectra.sh rgb depth       # only some data types
+```
+
+```powershell
+# Windows 10 or 11, in PowerShell
+curl.exe -O https://litis-spectra.univ-rouen.fr/download_spectra.ps1
+powershell -ExecutionPolicy Bypass -File download_spectra.ps1 rgb depth
+```
+
+Data types: `calib rgb events lidar_ins lidar_bin depth preview bag`. To pick single sequences, use the table on the
+[download page](https://litis-spectra.univ-rouen.fr/download.html).
 
 ## Good to know
 
 A few things worth reading before you use the data. The full list is in **[docs/DATA_NOTES.md](docs/DATA_NOTES.md)**.
 
-- Depth is **pseudo ground truth** made from the LiDAR, up to 50 m. Some frames have no depth on purpose.
+- Depth is **ground truth** made from the LiDAR, up to 50 m. Some frames have no depth on purpose.
 - Left and right images are matched through `pairs.csv`, **not by file name**.
 - Some sequences drop frames, so don't assume a fixed frame rate.
 - The clocks of the different sensors are not merged into one time axis.

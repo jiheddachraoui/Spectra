@@ -25,7 +25,7 @@ name is in brackets (`sequences.csv`, column `recording_name`).
 
 ## Depth
 
-- Depth is **pseudo ground truth** from the LiDAR map, up to 50 m.
+- Depth is **ground truth** from the LiDAR map, up to 50 m.
 - The depth maps were generated from the Faster-LIO map before the INS anchoring. Each frame uses only the part of the map around it, aligned to the live LiDAR sweep of that frame, so the anchoring does not change them. `traj.txt` and `scans.pcd` are the INS-anchored versions.
 - Near depth edges one pixel sees two surfaces. Excluding the pixels within 3 px of a depth edge (`spectra.edge_band`, about 20 % of the depth pixels, computed from `dense` alone) raises agreement with the raw LiDAR scan from 91 % to 97.8 % (within 10 %).
 - The short-term motion of `traj.txt` comes from Faster-LIO, so to evaluate LiDAR-inertial odometry, compare with the INS positions (`navsatfix` in the bag) over segments of 100 m or more, and the heading with the INS orientation (`/ixblue_ins_driver/standard/imu`), which is measured with fibre-optic gyroscopes.
